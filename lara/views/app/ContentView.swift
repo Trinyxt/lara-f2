@@ -16,6 +16,9 @@ struct ContentView: View {
     @State private var showSettings: Bool = false
     @State private var dlingkcache: Bool = false
     @State private var fetchingProfile: Bool = false
+    @State private var uatprobeRunning: Bool = false
+    @State private var uatprobeLast: String = ""
+    @State private var uatprobeSinkField: String = ""
     
     init() {
         globallogger.capture()
@@ -26,6 +29,7 @@ struct ContentView: View {
             List {
                 AlertsSection
                 KRWSection
+                UatProbeSection
                 RCSection
                 ActionsSection
                 DebugSection
@@ -360,6 +364,38 @@ struct ContentView: View {
         }
     }
     
+    private var UatProbeSection: some View {
+        Section(header: HeaderLabel(text: "UAT Probe", icon: "flask")) {
+            TextField("sink  tcp:<host>:<port>  (empty = stdout)", text: $uatprobeSinkField)
+                .font(.system(.footnote, design: .monospaced))
+                .textInputAutocapitalization(.never)
+                .disableAutocorrection(true)
+            ForEach(UatProbeMode.allCases, id: \.rawValue) { mode in
+                Button(mode.title) {
+                    let sink = uatprobeSinkField
+                    uatprobeRunning = true
+                    uatprobeLast = "running \(mode.title)"
+                    uatprobeStart(mode, sink: sink) { rc in
+                        DispatchQueue.main.async {
+                            uatprobeRunning = false
+                            uatprobeLast = "\(mode.title) -> rc \(rc)"
+                        }
+                    }
+                }
+                .disabled(uatprobeRunning || (mode.needsCarrier && !mgr.dsready))
+            }
+            if !uatprobeLast.isEmpty {
+                Text(uatprobeLast)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .monospaced()
+            }
+            Text("Sanity/model/cycle need Run Exploit first; Cycle without KRW needs neither (and will be refused by IOKit without the entitlement). Nothing is written to storage.")
+                .font(.caption2)
+                .foregroundColor(.secondary)
+        }
+    }
+
     private var ActionsSection: some View {
         Section(header: HeaderLabel(text: "Actions", icon: "wrench.and.screwdriver")) {
             Button("Respring", action: {

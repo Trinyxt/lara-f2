@@ -102,9 +102,10 @@ struct lara: App {
                 _ = CyanideHomeURLHandler.handle(url)
             }
             .onAppear {
-                let isAutorun = CommandLine.arguments.contains("-autorun") || CommandLine.arguments.contains("-primtest") || CommandLine.arguments.contains("-rcprobe") || CommandLine.arguments.contains("-rctest") || CommandLine.arguments.contains("-rcdump2") || CommandLine.arguments.contains("-rcdump3") || CommandLine.arguments.contains("-lifetest") || CommandLine.arguments.contains("-sysinit") || CommandLine.arguments.contains("-sigtermtest") || CommandLine.arguments.contains("-doubleinit")
+                let isAutorun = CommandLine.arguments.contains("-autorun") || CommandLine.arguments.contains("-primtest") || CommandLine.arguments.contains("-rcprobe") || CommandLine.arguments.contains("-rctest") || CommandLine.arguments.contains("-rcdump2") || CommandLine.arguments.contains("-rcdump3") || CommandLine.arguments.contains("-lifetest") || CommandLine.arguments.contains("-sysinit") || CommandLine.arguments.contains("-sigtermtest") || CommandLine.arguments.contains("-doubleinit") || CommandLine.arguments.contains("-uatprobe")
                 gAutorunMode = isAutorun
-                if isAutorun {
+                let isUatProbeCLI = isAutorun && CommandLine.arguments.contains("-uatprobe")
+                if isAutorun && !isUatProbeCLI {
                     let docsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!.path
                     let autorunLogPath = docsPath + "/lara_autorun.log"
                     if let fp = freopen(autorunLogPath, "w", stdout) {
@@ -179,6 +180,17 @@ struct lara: App {
                                              success ? 1 : 0, ds_is_ready() ? 1 : 0,
                                              ds_get_kernel_base(), ds_get_kernel_slide(),
                                              ds_get_our_proc(), ds_get_our_task()))
+                                fflush(stdout)
+                                if isUatProbeCLI {
+                                    guard let probeArgs = uatprobeCLIArgs() else { return }
+                                    print("[uatprobe] carrier=\(ds_is_ready() ? 1 : 0) args=\(probeArgs)")
+                                    fflush(stdout)
+                                    DispatchQueue.global(qos: .userInitiated).async {
+                                        let rc = uatprobeRun(args: probeArgs, sink: nil)
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exit(rc) }
+                                    }
+                                    return
+                                }
                                 if CommandLine.arguments.contains("-holdrc") {
                                     if !success {
                                         print("[holdrc] exploit failed")
@@ -569,12 +581,12 @@ struct lara: App {
             print("[lifecycle] scene background")
             fflush(stdout)
             handlebg("background")
-            if !CommandLine.arguments.contains("-lifetest") && !CommandLine.arguments.contains("-sysinit") && !CommandLine.arguments.contains("-sigtermtest") { globallogger.stopcapture() }
+            if !CommandLine.arguments.contains("-lifetest") && !CommandLine.arguments.contains("-sysinit") && !CommandLine.arguments.contains("-sigtermtest") && !CommandLine.arguments.contains("-uatprobe") { globallogger.stopcapture() }
 
         case .active:
             print("[lifecycle] scene active")
             fflush(stdout)
-            if !CommandLine.arguments.contains("-lifetest") && !CommandLine.arguments.contains("-sysinit") && !CommandLine.arguments.contains("-sigtermtest") { globallogger.capture() }
+            if !CommandLine.arguments.contains("-lifetest") && !CommandLine.arguments.contains("-sysinit") && !CommandLine.arguments.contains("-sigtermtest") && !CommandLine.arguments.contains("-uatprobe") { globallogger.capture() }
             iconthememgr.startPendingFixupIfPossible()
             mgr.handleSceneBecameActive()
 

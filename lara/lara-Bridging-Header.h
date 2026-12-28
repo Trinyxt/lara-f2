@@ -22,6 +22,7 @@
 #import "persistence.h"
 #import "ota.h"
 #import "screentime.h"
+#import "uatprobe_bridge.h"
 #import "classes/cyanide_home/CHome.h"
 #import "classes/TweakLoader.h"
 void cy_clear_external_proc(void);
