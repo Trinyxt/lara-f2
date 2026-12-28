@@ -7,6 +7,7 @@ mkdir -p build
 echo "Build Started!"
 echo
 
+set +e
 xcodebuild \
   -project lara.xcodeproj \
   -scheme lara \
@@ -18,7 +19,18 @@ xcodebuild \
   CODE_SIGN_IDENTITY="" \
   CODE_SIGN_ENTITLEMENTS="Config/lara.entitlements" \
   archive \
-  -archivePath "$PWD/build/lara.xcarchive" 2>&1 | xcpretty
+  -archivePath "$PWD/build/lara.xcarchive" 2>&1 | tee build/xcodebuild.log | xcpretty
+XCB_STATUS=${PIPESTATUS[0]}
+set -e
+
+# xcpretty drops most diagnostics on failure; surface them from the raw log.
+if [ "$XCB_STATUS" -ne 0 ]; then
+  echo
+  echo "==== xcodebuild failed (status $XCB_STATUS) ===="
+  grep -nE "error:|fatal error:|The following build commands failed" build/xcodebuild.log | head -60 || true
+  echo "==== end errors ===="
+  exit "$XCB_STATUS"
+fi
 
 APP_PATH="$PWD/build/lara.xcarchive/Products/Applications/lara.app"
 if [ ! -d "$APP_PATH" ]; then
